@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GOAT WORK OF HUMANITY</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{--bg:#000;--text:#fff;--muted:#777}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif}
+header{
+ position:fixed;top:0;left:0;right:0;
+ padding:18px 32px;
+ display:flex;justify-content:space-between;align-items:center;
+ background:rgba(0,0,0,.85);z-index:50
+}
+.brand{font-weight:800;letter-spacing:3px}
+nav a{margin-left:24px;cursor:pointer;text-decoration:none;color:#fff;font-size:13px}
+.hero{
+ height:100vh;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ text-align:center
+}
+.hero h1{
+ font-size:clamp(48px,9vw,140px);
+ letter-spacing:8px;margin:0
+}
+.countdown{margin-top:20px;font-size:18px;letter-spacing:4px;color:#aaa}
+.section{padding:140px 32px}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+ gap:50px
+}
+.product{cursor:pointer}
+.product img{
+ width:100%;
+ aspect-ratio:3/4;
+ object-fit:cover;
+ transition:.3s
+}
+.product:hover img.back{opacity:1}
+.product img.back{
+ position:absolute;top:0;left:0;opacity:0
+}
+.imgWrap{position:relative}
+.info{margin-top:12px;font-size:14px;text-align:center}
+select,input,textarea{
+ width:100%;padding:10px;margin-top:8px;
+ background:#000;color:#fff;border:1px solid #444
+}
+button{
+ margin-top:12px;padding:10px;width:100%;
+ background:none;color:#fff;border:1px solid #fff;
+ cursor:pointer
+}
+.modal{
+ display:none;position:fixed;inset:0;
+ background:rgba(0,0,0,.9);z-index:100
+}
+.modalContent{
+ max-width:600px;margin:60px auto;padding:24px
+}
+.cartRow{
+ display:flex;align-items:center;gap:12px;margin-bottom:12px
+}
+.cartRow img{width:60px;height:80px;object-fit:cover}
+.admin{display:none;padding:140px 32px;border-top:1px solid #222}
+.adminItem{border-bottom:1px solid #333;padding:12px 0}
+footer{padding:80px 32px;border-top:1px solid #222;font-size:12px;color:#777}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="brand">GOAT WORK OF HUMANITY</div>
+ <nav>
+  <a onclick="openCart()">CART (<span id="cartCount">0</span>)</a>
+  <a onclick="openLogin()">ADMIN</a>
+ </nav>
+</header>
+
+<section class="hero">
+ <h1>WORK OF HUMANITY</h1>
+ <div class="countdown" id="countdown"></div>
+</section>
+
+<section class="section">
+ <div class="grid" id="products"></div>
+</section>
+
+<!-- CART -->
+<div class="modal" id="cartModal">
+ <div class="modalContent">
+  <h2>CART</h2>
+  <div id="cartItems"></div>
+  <p>TOTAL $<span id="cartTotal">0</span></p>
+
+  <input id="custName" placeholder="Full Name">
+  <textarea id="custAddress" placeholder="Shipping Address"></textarea>
+
+  <button onclick="checkout()">PAY WITH CASH APP</button>
+  <button onclick="closeCart()">CLOSE</button>
+ </div>
+</div>
+
+<!-- ADMIN LOGIN -->
+<div class="modal" id="loginModal">
+ <div class="modalContent">
+  <h2>ADMIN LOGIN</h2>
+  <input id="adminPass" type="password" placeholder="Password">
+  <button onclick="login()">ENTER</button>
+ </div>
+</div>
+
+<!-- ADMIN -->
+<section class="admin" id="admin">
+ <h2>ADMIN PANEL</h2>
+
+ <h3>Add Product</h3>
+ <input id="pname" placeholder="Name">
+ <input id="pprice" placeholder="Price">
+ <textarea id="pdesc" placeholder="Description"></textarea>
+ <input id="psizes" placeholder="Sizes (S,M,L,XL)">
+ <label>Front Image<input type="file" id="pfront"></label>
+ <label>Back Image<input type="file" id="pback"></label>
+ <button onclick="addProduct()">ADD</button>
+
+ <h3>CATALOG</h3>
+ <div id="adminProducts"></div>
+</section>
+
+<footer>
+ <p>LIMITED DROP · ALL SALES FINAL</p>
+</footer>
+
+<script>
+/* ===== SETTINGS ===== */
+const ADMIN_PASSWORD="goat123";
+const DROP_DATE=new Date("2025-01-01T18:00:00").getTime();
+
+let products=JSON.parse(localStorage.getItem("products"))||[];
+let cart=[];
+let loggedIn=false;
+
+/* ===== COUNTDOWN ===== */
+setInterval(()=>{
+ const now=Date.now();
+ const diff=DROP_DATE-now;
+ if(diff<=0){countdown.innerText="DROP LIVE";return;}
+ const d=Math.floor(diff/86400000);
+ const h=Math.floor(diff/3600000)%24;
+ const m=Math.floor(diff/60000)%60;
+ const s=Math.floor(diff/1000)%60;
+ countdown.innerText=`${d}D ${h}H ${m}M ${s}S`;
+},1000);
+
+/* ===== HELPERS ===== */
+function save(){localStorage.setItem("products",JSON.stringify(products))}
+function toBase64(file,cb){
+ const r=new FileReader();
+ r.onload=()=>cb(r.result);
+ r.readAsDataURL(file);
+}
+
+/* ===== RENDER ===== */
+function render(){
+ productsEl.innerHTML="";
+ adminProducts.innerHTML="";
+ products.forEach((p,i)=>{
+  productsEl.innerHTML+=`
+   <div class="product">
+    <div class="imgWrap">
+     <img src="${p.front}">
+     <img src="${p.back}" class="back">
+    </div>
+    <div class="info">
+     ${p.name}<br>$${p.price}
+     <select id="size${i}">${p.sizes.map(s=>`<option>${s}</option>`).join("")}</select>
+     <button onclick="addToCart(${i})">ADD TO CART</button>
+    </div>
+   </div>`;
+
+  if(loggedIn){
+   adminProducts.innerHTML+=`
+    <div class="adminItem">
+     <input value="${p.name}" onchange="products[${i}].name=this.value">
+     <input value="${p.price}" onchange="products[${i}].price=this.value">
+     <textarea onchange="products[${i}].desc=this.value">${p.desc}</textarea>
+     <button onclick="products.splice(${i},1);save();render()">DELETE</button>
+    </div>`;
+  }
+ });
+ save();
+}
+
+/* ===== CART ===== */
+function addToCart(i){
+ const size=document.getElementById("size"+i).value;
+ cart.push({...products[i],size});
+ updateCart();
+}
+function updateCart(){
+ cartItems.innerHTML="";
+ let total=0;
+ cart.forEach((c,i)=>{
+  total+=Number(c.price);
+  cartItems.innerHTML+=`
+   <div class="cartRow">
+    <img src="${c.front}">
+    <div>${c.name}<br>Size ${c.size}</div>
+    <button onclick="cart.splice(${i},1);updateCart()">X</button>
+   </div>`;
+ });
+ cartTotal.innerText=total;
+ cartCount.innerText=cart.length;
+}
+function openCart(){cartModal.style.display="block"}
+function closeCart(){cartModal.style.display="none"}
+
+/* ===== ADMIN ===== */
+function openLogin(){loginModal.style.display="block"}
+function login(){
+ if(adminPass.value===ADMIN_PASSWORD){
+  loggedIn=true;
+  admin.style.display="block";
+  loginModal.style.display="none";
+  render();
+ }else alert("Wrong password");
+}
+function addProduct(){
+ toBase64(pfront.files[0],front=>{
+  toBase64(pback.files[0],back=>{
+   products.push({
+    name:pname.value.toUpperCase(),
+    price:pprice.value,
+    desc:pdesc.value,
+    sizes:psizes.value.split(","),
+    front,back
+   });
+   render();
+  });
+ });
+}
+
+/* ===== CHECKOUT ===== */
+function checkout(){
+ if(!custName.value||!custAddress.value){
+  alert("Enter name and address");return;
+ }
+ window.location.href="https://cash.app/$givememoneyeveryday";
+}
+
+const productsEl=document.getElementById("products");
+render();
+</script>
+
+</body>
+</html>
